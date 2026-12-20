@@ -65,7 +65,6 @@
     let success = $state('');
     let tab = $state('dashboard');
 
-    // KI-Einsatzempfehlung
     let recommendation = $state('');
     let aiLoading = $state(false);
     let aiError = $state('');
@@ -77,7 +76,6 @@
 
     let selectedMember = $state('');
     let selectedJob = $state('');
-
     let editingJob = $state('');
 
     let jobForm = $state({
@@ -132,9 +130,7 @@
         try {
             auth0 = await initializeAuth();
 
-            const params = new URLSearchParams(
-                window.location.search
-            );
+            const params = new URLSearchParams(window.location.search);
 
             if (params.has('code') && params.has('state')) {
                 await auth0.handleRedirectCallback();
@@ -160,16 +156,11 @@
 
     async function loadData() {
         member = await call<Member>('/api/members/me');
-
         jobs = await call<Job[]>('/api/jobs');
 
         if (member.role === 'ADMIN') {
             members = await call<Member[]>('/api/members');
-
-            assignments = await call<Assignment[]>(
-                '/api/assignments'
-            );
-
+            assignments = await call<Assignment[]>('/api/assignments');
             requests = await call<ReplacementRequest[]>(
                 '/api/replacement-requests'
             );
@@ -390,8 +381,7 @@
             location: job.location ?? '',
             startTime: job.startTime.slice(0, 16),
             endTime: job.endTime.slice(0, 16),
-            cancellationDeadline:
-                job.cancellationDeadline.slice(0, 16),
+            cancellationDeadline: job.cancellationDeadline.slice(0, 16),
             points: job.points,
             requiredMembers: job.requiredMembers
         };
@@ -449,12 +439,19 @@
 </svelte:head>
 
 <header>
-    <h2>Club<span>Points</span></h2>
+    <div class="brand">
+        <span class="brand-mark" aria-hidden="true">CP</span>
+        <h2>Club<span>Points</span></h2>
+    </div>
 
     {#if member}
         <div class="profile">
-            <span class="role">{member.role}</span>
+            <span class="role">
+                {member.role === 'ADMIN' ? 'ADMIN' : 'MITGLIED'}
+            </span>
+
             <span>{member.firstName} {member.lastName}</span>
+
             <button onclick={logout}>Abmelden</button>
         </div>
     {/if}
@@ -462,14 +459,21 @@
 
 {#if loading}
 
-    <main><p>ClubPoints wird geladen...</p></main>
+    <main>
+        <p>ClubPoints wird geladen...</p>
+    </main>
 
 {:else if !member}
 
     <main>
         <section class="login-card">
+            <div class="login-logo">CP</div>
+
             <h1>Willkommen bei ClubPoints</h1>
-            <p>Deine Vereinseinsätze und Punkte an einem Ort.</p>
+
+            <p class="muted">
+                Deine Vereinseinsätze und Punkte an einem Ort.
+            </p>
 
             {#if error}
                 <p class="error">{error}</p>
@@ -483,24 +487,36 @@
 
 {:else}
 
-    <nav>
+    <nav aria-label="Hauptnavigation">
         <button class:active={tab === 'dashboard'}
-            onclick={() => tab = 'dashboard'}>Übersicht</button>
+            onclick={() => tab = 'dashboard'}>
+            Übersicht
+        </button>
 
         <button class:active={tab === 'assignments'}
             onclick={() => tab = 'assignments'}>
-            {member.role === 'ADMIN' ? 'Zuweisungen' : 'Meine Einsätze'}
+            {member.role === 'ADMIN'
+                ? 'Zuweisungen'
+                : 'Meine Einsätze'}
         </button>
 
         <button class:active={tab === 'replacements'}
-            onclick={() => tab = 'replacements'}>Ersatzbörse</button>
+            onclick={() => tab = 'replacements'}>
+            Ersatzbörse
+        </button>
 
         {#if member.role === 'ADMIN'}
+
             <button class:active={tab === 'jobs'}
-                onclick={() => tab = 'jobs'}>Einsatzverwaltung</button>
+                onclick={() => tab = 'jobs'}>
+                Einsatzverwaltung
+            </button>
 
             <button class:active={tab === 'members'}
-                onclick={() => tab = 'members'}>Mitglieder</button>
+                onclick={() => tab = 'members'}>
+                Mitglieder
+            </button>
+
         {/if}
     </nav>
 
@@ -515,92 +531,142 @@
         {/if}
 
         {#if busy}
-            <p>Aktion wird verarbeitet...</p>
+            <p class="muted">Aktion wird verarbeitet...</p>
         {/if}
 
         {#if tab === 'dashboard'}
 
-            <h1>Willkommen, {member.firstName}!</h1>
-            <p class="muted">{member.team} · {member.role}</p>
+            <div class="dashboard-intro">
+                <div>
+                    <h1>Willkommen, {member.firstName}!</h1>
+                    <p class="muted">
+                        Deine Übersicht über Einsätze und Vereinspunkte.
+                    </p>
+                </div>
 
-            <div class="cards">
-                <article>
-                    <p>Gesammelte Punkte</p>
-                    <strong>{member.points}</strong>
-                </article>
-
-                <article>
-                    <p>Jahresziel</p>
-                    <strong>{member.targetPoints}</strong>
-                </article>
-
-                <article>
-                    <p>Fehlende Punkte</p>
-                    <strong>
-                        {Math.max(0,
-                            member.targetPoints - member.points)}
-                    </strong>
-                </article>
-
-                <article>
-                    <p>Offener Zielbetrag</p>
-                    <strong>
-                        CHF {Math.max(0,
-                            member.targetPoints - member.points) * 20}
-                    </strong>
-                </article>
+                <span class="team-chip">
+                    {member.team} ·
+                    {member.role === 'ADMIN' ? 'Admin' : 'Mitglied'}
+                </span>
             </div>
 
-            <section>
-                <h2>Mein Punktefortschritt</h2>
+            <div class="cards">
 
-                <progress
-                    value={member.points}
-                    max={Math.max(1, member.targetPoints)}>
-                </progress>
+                <article class="stat-card stat-primary">
+                    <p>Gesammelte Punkte</p>
+                    <strong>{member.points}<small> Pkt.</small></strong>
+                </article>
 
-                <p>{member.points} von {member.targetPoints} Punkten</p>
-            </section>
+                <article class="stat-card">
+                    <p>Jahresziel</p>
+                    <strong>{member.targetPoints}<small> Pkt.</small></strong>
+                </article>
 
-            <!-- KI-Einsatzempfehlung -->
-            <section>
-                <h2>KI-Einsatzempfehlung</h2>
+                <article class="stat-card stat-remaining">
+                    <p>Fehlende Punkte</p>
+                    <strong>
+                        {Math.max(0, member.targetPoints - member.points)}
+                    </strong>
+                </article>
 
-                <p class="muted">
-                    Erhalte eine persönliche Empfehlung, mit welchen
-                    verfügbaren Einsätzen du dein Jahresziel erreichen kannst.
-                </p>
+                <article class="stat-card stat-amount">
+                    <p>Offener Zielbetrag</p>
+                    <strong>
+                        CHF {Math.max(
+                            0, member.targetPoints - member.points
+                        ) * 20}
+                    </strong>
+                </article>
 
-                <button
-                    onclick={loadRecommendation}
-                    disabled={aiLoading}>
+            </div>
 
-                    {aiLoading
-                        ? 'Empfehlung wird erstellt...'
-                        : 'KI-Empfehlung erstellen'}
-                </button>
+            <div class="dashboard-split">
 
-                {#if aiError}
-                    <p class="error" role="alert">{aiError}</p>
-                {/if}
+                <section class="progress-card">
 
-                {#if recommendation}
-                    <div class="ai-recommendation" role="status">
-                        {recommendation}
+                    <div class="section-heading">
+                        <h2>Mein Punktefortschritt</h2>
+
+                        <span class="percentage">
+                            {Math.min(
+                                100,
+                                Math.max(
+                                    0,
+                                    Math.round(
+                                        member.points /
+                                        Math.max(1, member.targetPoints) * 100
+                                    )
+                                )
+                            )}%
+                        </span>
+                    </div>
+
+                    <progress
+                        aria-label="Fortschritt zum Jahresziel"
+                        value={Math.min(
+                            Math.max(0, member.points),
+                            Math.max(1, member.targetPoints)
+                        )}
+                        max={Math.max(1, member.targetPoints)}>
+                    </progress>
+
+                    <p class="muted">
+                        {member.points} von {member.targetPoints} Punkten
+                    </p>
+
+                </section>
+
+                <section class="ai-card">
+
+                    <div class="section-heading">
+                        <h2>KI-Einsatzempfehlung</h2>
+                        <span class="ai-label">KI</span>
                     </div>
 
                     <p class="muted">
-                        KI-generierte Empfehlung. Die endgültige
-                        Zuweisung erfolgt durch den Administrator.
+                        Erhalte eine persönliche Empfehlung, mit welchen
+                        verfügbaren Einsätzen du dein Jahresziel erreichen kannst.
                     </p>
-                {/if}
-            </section>
 
-            <section>
+                    <button
+                        onclick={loadRecommendation}
+                        disabled={aiLoading}>
+
+                        {aiLoading
+                            ? 'Empfehlung wird erstellt...'
+                            : 'KI-Empfehlung erstellen'}
+
+                    </button>
+
+                    {#if aiError}
+                        <p class="error" role="alert">{aiError}</p>
+                    {/if}
+
+                    {#if recommendation}
+
+                        <div class="ai-recommendation" role="status">
+                            {recommendation}
+                        </div>
+
+                        <p class="muted">
+                            KI-generierte Empfehlung. Die endgültige
+                            Zuweisung erfolgt durch den Administrator.
+                        </p>
+
+                    {/if}
+
+                </section>
+
+            </div>
+
+            <section class="jobs-overview">
+
                 <h2>Einsätze im Verein</h2>
 
                 {#each jobs as job}
+
                     <div class="item">
+
                         <h3>{job.title}</h3>
 
                         <p>{job.description}</p>
@@ -610,10 +676,17 @@
                         </p>
 
                         <span class="tag">{job.points} Punkte</span>
+
                     </div>
+
                 {:else}
-                    <p>Aktuell sind keine Einsätze vorhanden.</p>
+
+                    <p class="muted">
+                        Aktuell sind keine Einsätze vorhanden.
+                    </p>
+
                 {/each}
+
             </section>
 
         {:else if tab === 'assignments'}
@@ -625,11 +698,15 @@
             </h1>
 
             {#if member.role === 'ADMIN'}
+
                 <section>
+
                     <h2>Mitglied einem Einsatz zuweisen</h2>
 
                     <div class="form-grid">
+
                         <label>Mitglied
+
                             <select bind:value={selectedMember}>
                                 <option value="">Bitte auswählen</option>
 
@@ -638,37 +715,54 @@
                                         {m.firstName} {m.lastName}
                                     </option>
                                 {/each}
+
                             </select>
+
                         </label>
 
                         <label>Einsatz
+
                             <select bind:value={selectedJob}>
                                 <option value="">Bitte auswählen</option>
 
                                 {#each jobs as j}
-                                    <option value={j.id}>
-                                        {j.title}
-                                    </option>
+                                    <option value={j.id}>{j.title}</option>
                                 {/each}
+
                             </select>
+
                         </label>
+
                     </div>
 
                     <button onclick={assignMember} disabled={busy}>
                         Zuweisen
                     </button>
+
                 </section>
+
             {/if}
 
             {#each assignments as assignment}
+
                 <section>
-                    <h3>{jobName(assignment.jobId)}</h3>
+
+                    <div class="section-heading">
+
+                        <h2>{jobName(assignment.jobId)}</h2>
+
+                        <span class="tag" data-status={assignment.status}>
+                            {statusLabels[assignment.status]
+                                ?? assignment.status}
+                        </span>
+
+                    </div>
 
                     {#if member.role === 'ADMIN'}
                         <p>{memberName(assignment.memberId)}</p>
                     {/if}
 
-                    <p>
+                    <p class="muted">
                         Einsatzbeginn:
                         {formatDate(
                             jobs.find(j => j.id === assignment.jobId)
@@ -676,7 +770,7 @@
                         )}
                     </p>
 
-                    <p>
+                    <p class="muted">
                         Absagefrist:
                         {formatDate(
                             jobs.find(j => j.id === assignment.jobId)
@@ -684,12 +778,8 @@
                         )}
                     </p>
 
-                    <span class="tag">
-                        {statusLabels[assignment.status]
-                            ?? assignment.status}
-                    </span>
-
                     <div class="actions">
+
                         {#if assignment.status === 'ASSIGNED'}
 
                             {#if member.role === 'ADMIN'
@@ -710,6 +800,7 @@
                                 </button>
 
                             {/if}
+
                         {/if}
 
                         {#if member.role === 'ADMIN'
@@ -728,9 +819,11 @@
                             </button>
 
                         {/if}
+
                     </div>
 
                     {#if replacementAssignment === assignment.id}
+
                         <textarea
                             bind:value={replacementMessage}
                             placeholder="Warum suchst du Ersatz?"
@@ -747,30 +840,41 @@
                             onclick={() => replacementAssignment = ''}>
                             Schliessen
                         </button>
+
                     {/if}
 
                 </section>
 
             {:else}
+
                 <section>Keine Einsätze vorhanden.</section>
+
             {/each}
 
         {:else if tab === 'replacements'}
 
             <h1>Ersatzbörse</h1>
+
             <p class="muted">
                 Hier können Vereinseinsätze übernommen werden.
             </p>
 
             {#each requests as request}
-                <section>
-                    <h3>Ersatzanfrage</h3>
 
-                    <span class="tag">
-                        {statusLabels[request.status] ?? request.status}
-                    </span>
+                <section>
+
+                    <div class="section-heading">
+
+                        <h2>Ersatzanfrage</h2>
+
+                        <span class="tag" data-status={request.status}>
+                            {statusLabels[request.status] ?? request.status}
+                        </span>
+
+                    </div>
 
                     <p>{request.message}</p>
+
                     <p class="muted">{formatDate(request.createdAt)}</p>
 
                     {#if member.role === 'ADMIN'}
@@ -778,6 +882,7 @@
                     {/if}
 
                     <div class="actions">
+
                         {#if request.status === 'OPEN'
                             && request.requestedBy !== member.id}
 
@@ -792,27 +897,35 @@
                             onclick={() => openComments(request.id)}>
                             Kommentare
                         </button>
+
                     </div>
 
                     {#if selectedRequest === request.id}
 
                         <div class="comments">
+
                             <h3>Kommentare</h3>
 
                             {#each comments as comment}
+
                                 <div class="item">
+
                                     <strong>
                                         {memberName(comment.memberId)}
                                     </strong>
 
                                     <p>{comment.message}</p>
 
-                                    <small>
+                                    <small class="muted">
                                         {formatDate(comment.createdAt)}
                                     </small>
+
                                 </div>
+
                             {:else}
-                                <p>Noch keine Kommentare.</p>
+
+                                <p class="muted">Noch keine Kommentare.</p>
+
                             {/each}
 
                             <textarea
@@ -821,7 +934,9 @@
                                 maxlength="1000">
                             </textarea>
 
-                            <button onclick={createComment} disabled={busy}>
+                            <button
+                                onclick={createComment}
+                                disabled={busy}>
                                 Kommentar senden
                             </button>
 
@@ -829,13 +944,19 @@
                                 onclick={() => selectedRequest = ''}>
                                 Schliessen
                             </button>
+
                         </div>
 
                     {/if}
+
                 </section>
 
             {:else}
-                <section>Aktuell sind keine Ersatzanfragen vorhanden.</section>
+
+                <section>
+                    Aktuell sind keine Ersatzanfragen vorhanden.
+                </section>
+
             {/each}
 
         {:else if tab === 'jobs' && member.role === 'ADMIN'}
@@ -843,12 +964,14 @@
             <h1>Einsatzverwaltung</h1>
 
             <section>
+
                 <h2>{editingJob ? 'Einsatz bearbeiten' : 'Neuer Einsatz'}</h2>
 
                 <form onsubmit={(e) => {
                     e.preventDefault();
                     saveJob();
                 }}>
+
                     <div class="form-grid">
 
                         <label>Titel
@@ -892,31 +1015,48 @@
                     </label>
 
                     <div class="actions">
+
                         <button type="submit" disabled={busy}>
                             Einsatz speichern
                         </button>
 
                         {#if editingJob}
-                            <button type="button" class="secondary"
+                            <button type="button"
+                                class="secondary"
                                 onclick={resetJobForm}>
                                 Abbrechen
                             </button>
                         {/if}
+
                     </div>
+
                 </form>
+
             </section>
 
             {#each jobs as job}
+
                 <section>
-                    <h3>{job.title}</h3>
+
+                    <div class="section-heading">
+                        <h2>{job.title}</h2>
+                        <span class="tag">{job.points} Punkte</span>
+                    </div>
+
                     <p>{job.description}</p>
-                    <p>{job.location} · {formatDate(job.startTime)}</p>
-                    <p>{job.points} Punkte · {job.requiredMembers} Mitglieder</p>
+
+                    <p class="muted">
+                        {job.location} · {formatDate(job.startTime)}
+                    </p>
+
+                    <p>{job.requiredMembers} benötigte Mitglieder</p>
 
                     <button onclick={() => editJob(job)}>
                         Bearbeiten
                     </button>
+
                 </section>
+
             {/each}
 
         {:else if tab === 'members' && member.role === 'ADMIN'}
@@ -924,13 +1064,16 @@
             <h1>Mitgliederverwaltung</h1>
 
             <section>
+
                 <h2>Mitglied erstellen</h2>
 
                 <form onsubmit={(e) => {
                     e.preventDefault();
                     createMember();
                 }}>
+
                     <div class="form-grid">
+
                         <label>Vorname
                             <input bind:value={memberForm.firstName} required />
                         </label>
@@ -947,16 +1090,21 @@
                         <label>Mannschaft
                             <input bind:value={memberForm.team} required />
                         </label>
+
                     </div>
 
                     <button type="submit" disabled={busy}>
                         Mitglied erstellen
                     </button>
+
                 </form>
+
             </section>
 
             <section class="table-wrap">
+
                 <table>
+
                     <thead>
                         <tr>
                             <th>Name</th>
@@ -969,7 +1117,9 @@
                     </thead>
 
                     <tbody>
+
                         {#each members as m}
+
                             <tr>
                                 <td>{m.firstName} {m.lastName}</td>
                                 <td>{m.email}</td>
@@ -978,9 +1128,13 @@
                                 <td>{m.points}</td>
                                 <td>{m.targetPoints}</td>
                             </tr>
+
                         {/each}
+
                     </tbody>
+
                 </table>
+
             </section>
 
         {/if}
@@ -996,210 +1150,489 @@
 
     :global(body) {
         margin: 0;
-        font-family: Arial, sans-serif;
-        background: #f2f6f4;
-        color: #17251e;
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        background: #f3f6f5;
+        color: #17352b;
+        line-height: 1.5;
     }
 
     header {
-        padding: 18px 6%;
-        background: #142e22;
+        padding: 16px max(5%, 20px);
+        background: #12372c;
         color: white;
         display: flex;
         justify-content: space-between;
         align-items: center;
-        gap: 15px;
+        gap: 16px;
         flex-wrap: wrap;
+        min-height: 76px;
+    }
+
+    .brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+    }
+
+    .brand-mark {
+        display: grid;
+        place-items: center;
+        width: 39px;
+        height: 39px;
+        border-radius: 11px;
+        background: #a6edc0;
+        color: #12372c;
+        font-size: 14px;
+        font-weight: 800;
+        letter-spacing: -0.5px;
     }
 
     header h2 {
         margin: 0;
-        font-size: 25px;
+        font-size: 23px;
+        letter-spacing: -0.8px;
     }
 
     header h2 span {
-        color: #75dc9d;
+        color: #a6edc0;
     }
 
-    .profile, .actions {
+    .profile,
+    .actions {
         display: flex;
         align-items: center;
         gap: 10px;
         flex-wrap: wrap;
     }
 
+    .profile {
+        font-size: 14px;
+    }
+
+    .profile button {
+        background: #ffffff17;
+        border-color: #ffffff40;
+    }
+
     .role {
-        background: #ffffff20;
-        padding: 7px 10px;
+        background: #ffffff16;
+        border: 1px solid #ffffff28;
+        padding: 5px 9px;
         border-radius: 6px;
-        font-size: 12px;
+        color: #b8f1d0;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.25px;
     }
 
     nav {
         background: white;
-        border-bottom: 1px solid #dce5df;
-        padding: 12px 6%;
+        border-bottom: 1px solid #dbe6e0;
+        padding: 10px max(5%, 20px);
         display: flex;
+        gap: 5px;
         flex-wrap: wrap;
-        gap: 8px;
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        box-shadow: 0 2px 10px #17352b06;
     }
 
     nav button {
         background: transparent;
-        color: #355344;
+        color: #52665c;
+        padding: 10px 16px;
     }
 
     nav button.active {
-        background: #dcefe3;
-        color: #12623f;
-        font-weight: bold;
+        background: #e1f3e8;
+        color: #116344;
+    }
+
+    nav button:hover {
+        background: #edf5f0;
+        filter: none;
     }
 
     main {
-        max-width: 1150px;
-        margin: 35px auto;
-        padding: 0 24px;
+        max-width: 1200px;
+        margin: 34px auto;
+        padding: 0 24px 48px;
     }
 
     h1 {
-        font-size: 30px;
-        margin-bottom: 10px;
+        font-size: clamp(25px, 3vw, 34px);
+        line-height: 1.18;
+        letter-spacing: -1px;
+        margin: 0 0 12px;
     }
 
     h2 {
-        font-size: 21px;
+        font-size: 19px;
+        letter-spacing: -0.35px;
+        line-height: 1.3;
+        margin: 0 0 14px;
     }
 
     h3 {
-        margin-top: 0;
+        font-size: 17px;
+        margin: 0 0 9px;
+    }
+
+    p {
+        margin: 8px 0 14px;
+    }
+
+    .muted {
+        color: #5e7167;
+        font-size: 14px;
+    }
+
+    .dashboard-intro {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+        margin-bottom: 22px;
+    }
+
+    .dashboard-intro p {
+        margin: 0;
+    }
+
+    .team-chip {
+        border: 1px solid #d5e4dc;
+        background: #fff;
+        color: #3f6552;
+        border-radius: 100px;
+        padding: 8px 13px;
+        font-size: 13px;
+        font-weight: 600;
     }
 
     button {
-        padding: 11px 18px;
+        padding: 10px 16px;
         background: #18794e;
         color: white;
-        border: 0;
-        border-radius: 8px;
+        border: 1px solid transparent;
+        border-radius: 9px;
         cursor: pointer;
+        font: inherit;
         font-size: 14px;
+        font-weight: 650;
+        transition: background 0.15s ease,
+            box-shadow 0.15s ease,
+            filter 0.15s ease;
     }
 
     button:hover {
         filter: brightness(0.93);
     }
 
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+        outline: 3px solid #76c69a;
+        outline-offset: 2px;
+    }
+
     button:disabled {
-        opacity: 0.5;
+        opacity: 0.55;
         cursor: not-allowed;
     }
 
     .secondary {
-        background: #e7eeea;
+        background: #edf4f0;
+        border-color: #dce9e1;
         color: #274a36;
     }
 
     .danger {
-        background: #b83e38;
+        background: #ad3939;
     }
 
-    section, article {
+    section,
+    article {
         background: white;
-        border: 1px solid #dfe7e1;
-        border-radius: 12px;
+        border: 1px solid #dce7e1;
+        border-radius: 16px;
         padding: 24px;
         margin-bottom: 18px;
+        box-shadow: 0 3px 12px #17352b06;
     }
 
     .login-card {
-        max-width: 480px;
-        margin: 100px auto;
+        max-width: 500px;
+        margin: 80px auto;
         text-align: center;
-        padding: 40px;
+        padding: 48px 30px;
+        box-shadow: 0 12px 40px #17352b12;
+    }
+
+    .login-logo {
+        display: grid;
+        place-items: center;
+        margin: 0 auto 24px;
+        width: 65px;
+        height: 65px;
+        background: #166747;
+        color: white;
+        border-radius: 18px;
+        font-weight: 800;
+        font-size: 24px;
+    }
+
+    .login-card button {
+        min-width: 150px;
+        margin-top: 12px;
     }
 
     .cards {
         display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 15px;
+        margin-bottom: 18px;
+    }
+
+    .stat-card {
+        position: relative;
+        min-width: 0;
+        margin: 0;
+        padding: 20px;
+        border-top: 3px solid #a4c7b3;
+    }
+
+    .stat-card p {
+        color: #5e7167;
+        font-size: 13px;
+        font-weight: 600;
+        margin: 0 0 12px;
+    }
+
+    .stat-card strong {
+        font-size: clamp(24px, 2.5vw, 32px);
+        color: #176345;
+        font-weight: 750;
+        letter-spacing: -1px;
+        overflow-wrap: anywhere;
+    }
+
+    .stat-card small {
+        color: #4b725d;
+        font-size: 13px;
+        letter-spacing: 0;
+        font-weight: 600;
+    }
+
+    .stat-primary {
+        background: #166747;
+        border-color: #166747;
+    }
+
+    .stat-primary strong,
+    .stat-primary small {
+        color: white;
+    }
+
+    .stat-primary p {
+        color: #d8f4e5;
+    }
+
+    .stat-remaining {
+        border-top-color: #d0984a;
+    }
+
+    .stat-remaining strong {
+        color: #84531c;
+    }
+
+    .stat-amount {
+        border-top-color: #6b9c85;
+    }
+
+    .dashboard-split {
+        display: grid;
         grid-template-columns:
-            repeat(auto-fit, minmax(200px, 1fr));
-        gap: 16px;
-        margin-top: 30px;
+            minmax(0, 1fr) minmax(0, 1.25fr);
+        gap: 18px;
+        align-items: start;
     }
 
-    article p, .muted {
-        color: #627269;
+    .section-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+        flex-wrap: wrap;
     }
 
-    article strong {
+    .section-heading h2 {
+        margin: 0;
+    }
+
+    .percentage {
+        font-size: 24px;
+        font-weight: 750;
         color: #18794e;
-        font-size: 30px;
+        letter-spacing: -0.8px;
     }
 
     progress {
+        display: block;
         width: 100%;
-        height: 20px;
+        height: 13px;
+        border: 0;
+        border-radius: 100px;
+        overflow: hidden;
         accent-color: #18794e;
+        background: #e7efea;
+        margin: 18px 0 12px;
+        appearance: none;
+    }
+
+    progress::-webkit-progress-bar {
+        background: #e7efea;
+        border-radius: 100px;
+    }
+
+    progress::-webkit-progress-value {
+        background: linear-gradient(
+            90deg,
+            #18794e,
+            #47b77e
+        );
+        border-radius: 100px;
+    }
+
+    progress::-moz-progress-bar {
+        background: #18794e;
+        border-radius: 100px;
+    }
+
+    .ai-card {
+        background: #f2fbf5;
+        border-color: #c9e8d5;
+    }
+
+    .ai-label {
+        background: #d7efe1;
+        color: #1b6748;
+        border-radius: 7px;
+        padding: 4px 9px;
+        font-size: 12px;
+        font-weight: 750;
+    }
+
+    .ai-card .muted {
+        margin-bottom: 15px;
     }
 
     .ai-recommendation {
-        background: #e1f1e6;
-        padding: 20px;
-        margin-top: 20px;
-        border-radius: 8px;
-        line-height: 1.7;
+        background: white;
+        border: 1px solid #cfe7d7;
+        padding: 18px;
+        margin-top: 18px;
+        border-radius: 10px;
+        line-height: 1.65;
         white-space: pre-wrap;
         overflow-wrap: anywhere;
+        font-size: 14px;
+    }
+
+    .jobs-overview h2 {
+        padding-bottom: 14px;
+        border-bottom: 1px solid #e2eae4;
     }
 
     .item {
         padding: 16px 0;
         border-bottom: 1px solid #e2eae4;
+        overflow-wrap: anywhere;
     }
 
     .item:last-child {
         border-bottom: 0;
+        padding-bottom: 0;
     }
 
     .tag {
-        display: inline-block;
+        display: inline-flex;
+        align-items: center;
         background: #e1f1e6;
         color: #16613d;
-        padding: 6px 12px;
-        border-radius: 20px;
-        font-size: 13px;
+        padding: 5px 10px;
+        border-radius: 100px;
+        font-size: 12px;
+        font-weight: 650;
+    }
+
+    .tag[data-status="ASSIGNED"] {
+        background: #e0ebfa;
+        color: #244c85;
+    }
+
+    .tag[data-status="OPEN"],
+    .tag[data-status="REPLACEMENT_REQUESTED"] {
+        background: #fff0d4;
+        color: #88570f;
+    }
+
+    .tag[data-status="CANCELLED"],
+    .tag[data-status="EXPIRED"] {
+        background: #e9eeeb;
+        color: #53635b;
+    }
+
+    .tag[data-status="NO_SHOW"] {
+        background: #fce6e5;
+        color: #9b2c2c;
+    }
+
+    .tag[data-status="COMPLETED"],
+    .tag[data-status="ACCEPTED"],
+    .tag[data-status="REPLACED"] {
+        background: #dff3e7;
+        color: #16613d;
     }
 
     .actions {
-        margin-top: 18px;
+        margin-top: 16px;
     }
 
     .form-grid {
         display: grid;
         grid-template-columns:
-            repeat(auto-fit, minmax(240px, 1fr));
-        gap: 15px;
+            repeat(auto-fit, minmax(220px, 1fr));
+        gap: 14px;
     }
 
     label {
         display: block;
-        font-weight: bold;
+        font-weight: 650;
         margin-bottom: 14px;
         font-size: 14px;
     }
 
-    input, textarea, select {
+    input,
+    textarea,
+    select {
         display: block;
         width: 100%;
         margin-top: 8px;
-        padding: 12px;
+        padding: 11px 12px;
         font: inherit;
         font-weight: normal;
-        border: 1px solid #cddad1;
-        border-radius: 7px;
-        background: white;
+        color: #17352b;
+        border: 1px solid #cbdcd2;
+        border-radius: 8px;
+        background: #fff;
     }
 
     textarea {
-        min-height: 85px;
+        min-height: 90px;
         margin: 14px 0;
         resize: vertical;
     }
@@ -1210,10 +1643,12 @@
         padding-top: 20px;
     }
 
-    .error, .success {
-        padding: 15px;
-        margin-bottom: 20px;
-        border-radius: 8px;
+    .error,
+    .success {
+        padding: 12px 16px;
+        margin: 12px 0 20px;
+        border-radius: 9px;
+        font-size: 14px;
     }
 
     .error {
@@ -1233,29 +1668,84 @@
     table {
         width: 100%;
         border-collapse: collapse;
+        font-size: 14px;
     }
 
-    th, td {
+    th,
+    td {
         padding: 14px;
         text-align: left;
-        border-bottom: 1px solid #dfe7e1;
+        border-bottom: 1px solid #e5ebe7;
     }
 
     th {
-        background: #e7f1eb;
+        background: #eff5f1;
+        color: #38624c;
+        white-space: nowrap;
+    }
+
+    @media (max-width: 850px) {
+
+        .cards {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .dashboard-split {
+            grid-template-columns: 1fr;
+            gap: 0;
+        }
+
     }
 
     @media (max-width: 600px) {
+
+        header {
+            padding: 13px 16px;
+        }
+
+        nav {
+            padding: 8px 12px;
+        }
+
+        nav button {
+            padding: 8px 10px;
+            font-size: 13px;
+        }
+
         main {
-            padding: 0 14px;
+            margin-top: 24px;
+            padding: 0 14px 28px;
         }
 
         section {
             padding: 17px;
         }
 
-        h1 {
-            font-size: 25px;
+        .cards {
+            gap: 10px;
+        }
+
+        .stat-card {
+            padding: 15px;
+        }
+
+        .stat-card strong {
+            font-size: 23px;
+        }
+
+        .login-card {
+            margin: 36px auto;
+        }
+
+        .profile {
+            gap: 6px;
+        }
+
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        button {
+            transition: none;
         }
     }
 </style>
