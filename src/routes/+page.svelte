@@ -65,6 +65,11 @@
     let success = $state('');
     let tab = $state('dashboard');
 
+    // KI-Einsatzempfehlung
+    let recommendation = $state('');
+    let aiLoading = $state(false);
+    let aiError = $state('');
+
     let selectedRequest = $state('');
     let commentMessage = $state('');
     let replacementMessage = $state('');
@@ -176,6 +181,26 @@
             requests = await call<ReplacementRequest[]>(
                 '/api/replacement-requests/open'
             );
+        }
+    }
+
+    async function loadRecommendation() {
+        if (aiLoading) return;
+
+        aiLoading = true;
+        aiError = '';
+        recommendation = '';
+
+        try {
+            const result = await call<{ recommendation: string }>(
+                '/api/recommendations/me'
+            );
+
+            recommendation = result.recommendation.replace(/\*\*/g, '');
+        } catch {
+            aiError = 'Die KI-Empfehlung ist momentan nicht verfügbar.';
+        } finally {
+            aiLoading = false;
         }
     }
 
@@ -503,10 +528,12 @@
                     <p>Gesammelte Punkte</p>
                     <strong>{member.points}</strong>
                 </article>
+
                 <article>
                     <p>Jahresziel</p>
                     <strong>{member.targetPoints}</strong>
                 </article>
+
                 <article>
                     <p>Fehlende Punkte</p>
                     <strong>
@@ -514,6 +541,7 @@
                             member.targetPoints - member.points)}
                     </strong>
                 </article>
+
                 <article>
                     <p>Offener Zielbetrag</p>
                     <strong>
@@ -525,22 +553,62 @@
 
             <section>
                 <h2>Mein Punktefortschritt</h2>
+
                 <progress
                     value={member.points}
                     max={Math.max(1, member.targetPoints)}>
                 </progress>
+
                 <p>{member.points} von {member.targetPoints} Punkten</p>
+            </section>
+
+            <!-- KI-Einsatzempfehlung -->
+            <section>
+                <h2>KI-Einsatzempfehlung</h2>
+
+                <p class="muted">
+                    Erhalte eine persönliche Empfehlung, mit welchen
+                    verfügbaren Einsätzen du dein Jahresziel erreichen kannst.
+                </p>
+
+                <button
+                    onclick={loadRecommendation}
+                    disabled={aiLoading}>
+
+                    {aiLoading
+                        ? 'Empfehlung wird erstellt...'
+                        : 'KI-Empfehlung erstellen'}
+                </button>
+
+                {#if aiError}
+                    <p class="error" role="alert">{aiError}</p>
+                {/if}
+
+                {#if recommendation}
+                    <div class="ai-recommendation" role="status">
+                        {recommendation}
+                    </div>
+
+                    <p class="muted">
+                        KI-generierte Empfehlung. Die endgültige
+                        Zuweisung erfolgt durch den Administrator.
+                    </p>
+                {/if}
             </section>
 
             <section>
                 <h2>Einsätze im Verein</h2>
+
                 {#each jobs as job}
                     <div class="item">
                         <h3>{job.title}</h3>
+
                         <p>{job.description}</p>
+
                         <p class="muted">
                             {job.location} · {formatDate(job.startTime)}
                         </p>
+
                         <span class="tag">{job.points} Punkte</span>
                     </div>
                 {:else}
@@ -564,6 +632,7 @@
                         <label>Mitglied
                             <select bind:value={selectedMember}>
                                 <option value="">Bitte auswählen</option>
+
                                 {#each members as m}
                                     <option value={m.id}>
                                         {m.firstName} {m.lastName}
@@ -575,8 +644,11 @@
                         <label>Einsatz
                             <select bind:value={selectedJob}>
                                 <option value="">Bitte auswählen</option>
+
                                 {#each jobs as j}
-                                    <option value={j.id}>{j.title}</option>
+                                    <option value={j.id}>
+                                        {j.title}
+                                    </option>
                                 {/each}
                             </select>
                         </label>
@@ -649,7 +721,8 @@
                                 Abschliessen
                             </button>
 
-                            <button class="danger" disabled={busy}
+                            <button class="danger"
+                                disabled={busy}
                                 onclick={() => markNoShow(assignment.id)}>
                                 Nicht erschienen
                             </button>
@@ -664,15 +737,20 @@
                             maxlength="1000">
                         </textarea>
 
-                        <button onclick={createReplacement}
-                            disabled={busy}>Anfrage veröffentlichen</button>
+                        <button
+                            onclick={createReplacement}
+                            disabled={busy}>
+                            Anfrage veröffentlichen
+                        </button>
 
                         <button class="secondary"
                             onclick={() => replacementAssignment = ''}>
                             Schliessen
                         </button>
                     {/if}
+
                 </section>
+
             {:else}
                 <section>Keine Einsätze vorhanden.</section>
             {/each}
@@ -680,7 +758,9 @@
         {:else if tab === 'replacements'}
 
             <h1>Ersatzbörse</h1>
-            <p class="muted">Hier können Vereinseinsätze übernommen werden.</p>
+            <p class="muted">
+                Hier können Vereinseinsätze übernommen werden.
+            </p>
 
             {#each requests as request}
                 <section>
@@ -724,8 +804,12 @@
                                     <strong>
                                         {memberName(comment.memberId)}
                                     </strong>
+
                                     <p>{comment.message}</p>
-                                    <small>{formatDate(comment.createdAt)}</small>
+
+                                    <small>
+                                        {formatDate(comment.createdAt)}
+                                    </small>
                                 </div>
                             {:else}
                                 <p>Noch keine Kommentare.</p>
@@ -749,6 +833,7 @@
 
                     {/if}
                 </section>
+
             {:else}
                 <section>Aktuell sind keine Ersatzanfragen vorhanden.</section>
             {/each}
@@ -797,8 +882,7 @@
 
                         <label>Benötigte Mitglieder
                             <input type="number" min="1"
-                                bind:value={jobForm.requiredMembers}
-                                required />
+                                bind:value={jobForm.requiredMembers} required />
                         </label>
 
                     </div>
@@ -814,7 +898,9 @@
 
                         {#if editingJob}
                             <button type="button" class="secondary"
-                                onclick={resetJobForm}>Abbrechen</button>
+                                onclick={resetJobForm}>
+                                Abbrechen
+                            </button>
                         {/if}
                     </div>
                 </form>
@@ -826,7 +912,10 @@
                     <p>{job.description}</p>
                     <p>{job.location} · {formatDate(job.startTime)}</p>
                     <p>{job.points} Punkte · {job.requiredMembers} Mitglieder</p>
-                    <button onclick={() => editJob(job)}>Bearbeiten</button>
+
+                    <button onclick={() => editJob(job)}>
+                        Bearbeiten
+                    </button>
                 </section>
             {/each}
 
@@ -845,17 +934,21 @@
                         <label>Vorname
                             <input bind:value={memberForm.firstName} required />
                         </label>
+
                         <label>Nachname
                             <input bind:value={memberForm.lastName} required />
                         </label>
+
                         <label>E-Mail
                             <input type="email"
                                 bind:value={memberForm.email} required />
                         </label>
+
                         <label>Mannschaft
                             <input bind:value={memberForm.team} required />
                         </label>
                     </div>
+
                     <button type="submit" disabled={busy}>
                         Mitglied erstellen
                     </button>
@@ -874,6 +967,7 @@
                             <th>Ziel</th>
                         </tr>
                     </thead>
+
                     <tbody>
                         {#each members as m}
                             <tr>
@@ -1044,6 +1138,16 @@
         width: 100%;
         height: 20px;
         accent-color: #18794e;
+    }
+
+    .ai-recommendation {
+        background: #e1f1e6;
+        padding: 20px;
+        margin-top: 20px;
+        border-radius: 8px;
+        line-height: 1.7;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
     }
 
     .item {
